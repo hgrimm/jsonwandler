@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JSON-Wandler</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f6fde'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='17' font-weight='700' fill='white' text-anchor='middle'%3E%7B%7D%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f4f5f7;--panel:#fff;--fg:#1c2230;--muted:#687083;--line:#dde1e8;--hover:#eef1f6;
+  --accent:#2f6fde;--accent-fg:#fff;--err:#b4232f;--errbg:#fdecee;--warn:#7a5200;--warnbg:#fff3d1;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#13161b;--panel:#1b1f26;--fg:#e3e6eb;--muted:#8f98a8;--line:#2c323c;--hover:#252a33;
+  --accent:#5b8ff0;--errbg:#3b1a1f;--err:#ff8d96;--warnbg:#382d10;--warn:#ffd57d;
+}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer;white-space:nowrap}
+button:hover{background:var(--hover)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600;padding:6px 14px}
+button.primary:hover{filter:brightness(1.08)}
+select,input[type=text]{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+.bar{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:15px;padding-top:6px;white-space:nowrap}
+.brand b{color:var(--accent)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;flex:none;margin-top:1px}
+.seg button{border:0;border-radius:0;padding:6px 13px;background:transparent;font-weight:600}
+.seg button.on{background:var(--accent);color:var(--accent-fg)}
+#filter{flex:1;min-width:180px;font:13px/1.45 var(--mono);padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);resize:none;height:33px;max-height:170px;overflow:auto;outline:none}
+#filter:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.sel{display:flex;align-items:center;gap:6px;white-space:nowrap;margin-top:2px;color:var(--muted)}
+.sel select{color:var(--fg);padding:5px 6px}
+.chk{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer}
+.bar .chk{margin-top:7px;color:var(--muted)}
+.optbar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:7px 14px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line);background:var(--panel)}
+.optbar>span,.optbar>label{display:inline-flex;align-items:center;gap:6px}
+.optbar input[type=text]{width:90px;color:var(--fg)}
+.optbar select{color:var(--fg)}
+.examples{gap:5px!important;flex-wrap:wrap;margin-left:auto}
+.examples code{font:12px var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:2px 6px;cursor:pointer;color:var(--fg);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.examples code:hover{border-color:var(--accent)}
+.examples a{color:var(--accent);text-decoration:none}
+main{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 14px 14px;min-height:0}
+.pane{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;position:relative}
+.ptools{display:flex;gap:6px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line);font-size:13px}
+.ptools>*{flex:none}
+.ptools strong{font-size:14px}
+.ptools .meta{flex:0 1 auto}
+.meta{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+@media (max-width:560px){.ptools{flex-wrap:wrap}}
+.ptools .spacer{flex:1 1 0}
+.pane textarea{flex:1;border:0;resize:none;padding:10px 12px;font:12.5px/1.5 var(--mono);background:transparent;outline:none;white-space:pre;overflow:auto;tab-size:2;min-height:0}
+#output.stale{opacity:.45}
+.msg{padding:7px 12px;font-size:13px;border-bottom:1px solid var(--line);white-space:pre-wrap;font-family:var(--mono)}
+.msg.err{background:var(--errbg);color:var(--err)}
+.msg.warn{background:var(--warnbg);color:var(--warn)}
+.dragchip{font:12px var(--mono);border:1px dashed var(--muted);border-radius:6px;padding:3px 8px;cursor:grab;user-select:none;color:var(--muted)}
+.dragchip:hover{border-color:var(--accent);color:var(--accent)}
+.dragchip[aria-disabled=true]{opacity:.4;cursor:not-allowed}
+.empty{position:absolute;inset:44px 0 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted);pointer-events:none;text-align:center;padding:20px}
+.empty .big{font-size:34px;opacity:.5}
+.empty button{pointer-events:auto}
+.drop{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--accent) 16%,transparent);backdrop-filter:blur(2px);pointer-events:none}
+.drop div{border:3px dashed var(--accent);border-radius:18px;padding:40px 70px;font-size:20px;font-weight:600;color:var(--accent);background:var(--panel)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:8px;font-size:13px;opacity:0;transition:.2s;pointer-events:none;z-index:60}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.busy{width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;visibility:hidden}
+.busy.on{visibility:visible}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* ---------- KI ---------- */
+.aibtn{font-weight:600}
+.aibtn.on{background:color-mix(in srgb,var(--accent) 14%,var(--panel));border-color:var(--accent);color:var(--accent)}
+.iconbtn{padding:4px 8px;font-size:15px;line-height:1.2}
+.aibar{padding:9px 14px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.airow{display:flex;gap:10px;align-items:stretch}
+#aiPrompt{flex:1;min-height:52px;max-height:160px;resize:vertical;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);outline:none;font:13.5px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+#aiPrompt:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.aiactions{display:flex;flex-direction:column;gap:6px;justify-content:center}
+.linkbtn{border:0;background:none;color:var(--accent);padding:0;font-size:12.5px;text-decoration:underline;text-underline-offset:2px}
+.linkbtn:hover{background:none;filter:brightness(1.15)}
+.notice{font-size:12.5px;line-height:1.45;padding:7px 10px;border-radius:7px;background:var(--warnbg);color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 30%,transparent)}
+.notice.local{background:var(--bg);color:var(--muted);border-color:var(--line)}
+.notice a{color:inherit;font-weight:600}
+#aiResults{display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow:auto}
+#aiResults:empty{display:none}
+.sug{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--bg);display:flex;flex-direction:column;gap:4px}
+.sug.ok{border-left-color:#2e9d5b}.sug.err{border-left-color:var(--err)}
+.sughead{display:flex;gap:8px;align-items:center}
+.sughead code{flex:1;font:12.5px/1.45 var(--mono);white-space:pre-wrap;word-break:break-word}
+.badge{font-size:11.5px;border-radius:10px;padding:1px 8px;white-space:nowrap;background:var(--hover);color:var(--muted)}
+.badge.ok{background:color-mix(in srgb,#2e9d5b 16%,transparent);color:#2e9d5b}
+.badge.err{background:var(--errbg);color:var(--err)}
+.sug .expl{font-size:12.5px}
+.sug .prev,.sug .serr{font:11.5px/1.4 var(--mono);color:var(--muted);white-space:pre-wrap;word-break:break-word;max-height:4.3em;overflow:hidden}
+.sug .serr{color:var(--err)}
+.aimeta{font-size:11.5px;color:var(--muted)}
+.aistatus{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.aistatus.err{color:var(--err);font-family:var(--mono);font-size:12.5px;white-space:pre-wrap}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);padding:0;width:min(760px,94vw);max-height:92vh}
+dialog::backdrop{background:rgba(10,14,20,.45)}
+dialog form,.dlgbody{display:flex;flex-direction:column;max-height:92vh}
+.dlghead{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--line)}
+.dlghead h2{margin:0;font-size:16px}
+.dlgmain{padding:14px 18px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.dlgfoot{display:flex;gap:8px;align-items:center;padding:11px 18px;border-top:1px solid var(--line)}
+fieldset{min-width:0;border:1px solid var(--line);border-radius:9px;padding:10px 14px 12px;margin:0;display:grid;grid-template-columns:150px 1fr;gap:9px 12px;align-items:center}
+legend{font-weight:600;padding:0 6px}
+fieldset label.lbl{color:var(--muted);font-size:13px}
+fieldset>*{min-width:0}
+fieldset .chk{white-space:normal;align-items:flex-start;line-height:1.35}
+fieldset .chk input{margin-top:2px}
+.inline>input[type=number]{flex:none}
+fieldset select{max-width:100%}
+fieldset .full{grid-column:1/-1}
+fieldset input[type=text],fieldset input[type=password],fieldset input[type=number],fieldset input[type=url],fieldset select{width:100%;padding:6px 8px;color:var(--fg)}
+fieldset input[type=number]{width:110px}
+fieldset textarea{width:100%;min-height:96px;resize:vertical;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font:12.5px/1.45 var(--mono)}
+.inline{display:flex;gap:6px;align-items:center}
+.inline>input{flex:1}
+.hint{font-size:12px;color:var(--muted)}
+.testmsg{font-size:12.5px}
+.testmsg.ok{color:#2e9d5b}.testmsg.err{color:var(--err)}
+.sentpre{font:12px/1.45 var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:9px 11px;white-space:pre-wrap;word-break:break-word;margin:4px 0 0;max-height:38vh;overflow:auto}
+@media (max-width:700px){fieldset{grid-template-columns:1fr}.airow{flex-direction:column}}
+[hidden]{display:none!important}
+@media (max-width:900px){
+  .bar{flex-wrap:wrap}
+  #filter{order:10;flex-basis:100%}
+  main{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+  .examples{margin-left:0}
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand">JSON-<b>Wandler</b></div>
+  <div class="seg" id="mode" role="radiogroup" aria-label="Filtersyntax">
+    <button type="button" data-mode="jq" class="on">jq</button>
+    <button type="button" data-mode="gjson">GJSON</button>
+  </div>
+  <textarea id="filter" rows="1" spellcheck="false" autocomplete="off" aria-label="Filter" placeholder="."></textarea>
+  <label class="sel">Format
+    <select id="format">
+      <optgroup label="JSON">
+        <option value="json">JSON (formatiert)</option>
+        <option value="json-compact">JSON (kompakt)</option>
+        <option value="jsonl">JSON Lines</option>
+      </optgroup>
+      <optgroup label="Tabelle">
+        <option value="csv">CSV / TSV</option>
+        <option value="markdown">Markdown-Tabelle</option>
+        <option value="html">HTML-Tabelle</option>
+        <option value="sql">SQL INSERT</option>
+      </optgroup>
+      <optgroup label="Sonstige">
+        <option value="yaml">YAML</option>
+        <option value="xml">XML</option>
+        <option value="text">Text (roh, wie jq -r)</option>
+      </optgroup>
+    </select>
+  </label>
+  <button id="run" class="primary" type="button" title="Strg/⌘ + Enter">Umwandeln</button>
+  <label class="chk" title="Bei jeder Änderung automatisch umwandeln"><input type="checkbox" id="live" checked> Live</label>
+  <button type="button" id="aiToggle" class="aibtn" title="Filter per KI aus einer Beschreibung vorschlagen lassen" hidden>✨ KI</button>
+  <button type="button" id="aiSettingsBtn" class="iconbtn" title="KI-Einstellungen" aria-label="KI-Einstellungen" hidden>⚙</button>
+</header>
+
+<div class="optbar">
+  <label class="chk" data-mode="jq" title="Alle Eingabewerte zu einem Array zusammenfassen (jq -s)"><input type="checkbox" id="slurp"> Slurp (-s)</label>
+  <span data-fmt="csv">Trennzeichen
+    <select id="delim">
+      <option value=",">Komma ,</option>
+      <option value=";">Semikolon ; (Excel DE/AT)</option>
+      <option value="tab">Tabulator (TSV)</option>
+      <option value="|">Pipe |</option>
+    </select>
+  </span>
+  <label class="chk" data-fmt="csv html"><input type="checkbox" id="header" checked> Kopfzeile</label>
+  <label class="chk" data-fmt="csv markdown html sql" title="Verschachtelte Objekte als Spalten a.b auflösen; sonst als JSON-Text"><input type="checkbox" id="flatten" checked> Objekte auflösen (a.b)</label>
+  <span data-fmt="xml">Wurzel <input type="text" id="xmlRoot" value="root"> Eintrag <input type="text" id="xmlItem" value="item"></span>
+  <span data-fmt="sql">Tabelle <input type="text" id="sqlTable" value="daten">
+    <select id="sqlDialect"><option value="postgres">PostgreSQL</option><option value="mysql">MariaDB / MySQL</option></select>
+  </span>
+  <span class="examples" id="examples"></span>
+</div>
+
+<section class="aibar" id="aiBar" hidden>
+  <div class="airow">
+    <textarea id="aiPrompt" rows="2" spellcheck="true" aria-label="Beschreibung für die KI"
+      placeholder="Beschreiben, was der Filter tun soll – z. B. „alle aktiven Kunden aus Graz mit Name und E-Mail, nach Alter sortiert“   (Strg/⌘+Enter)"></textarea>
+    <div class="aiactions">
+      <button type="button" id="aiGo" class="primary">Vorschläge erzeugen</button>
+      <button type="button" id="aiPreview" class="linkbtn">Was wird gesendet?</button>
+    </div>
+  </div>
+  <div class="notice" id="aiNotice" role="note"></div>
+  <div id="aiResults" aria-live="polite"></div>
+</section>
+
+<main>
+  <section class="pane" id="inPane">
+    <div class="ptools">
+      <strong>Eingabe</strong>
+      <span class="meta" id="inMeta"></span>
+      <span class="spacer"></span>
+      <button type="button" id="open">Datei öffnen…</button>
+      <button type="button" id="paste" title="Aus der Zwischenablage einfügen (ersetzt die Eingabe)">Einfügen</button>
+      <button type="button" id="pretty">Formatieren</button>
+      <button type="button" id="clear">Leeren</button>
+      <input type="file" id="file" multiple hidden>
+    </div>
+    <textarea id="input" spellcheck="false" aria-label="JSON-Eingabe"></textarea>
+    <div class="empty" id="empty">
+      <div class="big">⤓</div>
+      <div>JSON-Datei hierher ziehen oder mit <b>Strg/⌘+V</b> einfügen.<br>Mehrere Dateien werden zu einem Array zusammengefasst.</div>
+      <button type="button" id="sample">Beispieldaten laden</button>
+    </div>
+  </section>
+  <section class="pane" id="outPane">
+    <div class="ptools">
+      <strong>Ausgabe</strong>
+      <span class="busy" id="busy"></span>
+      <span class="meta" id="outMeta"></span>
+      <span class="spacer"></span>
+      <span class="dragchip" id="dragOut" draggable="true" title="Als Datei auf den Desktop oder in ein anderes Programm ziehen">⇲ ergebnis.json</span>
+      <button type="button" id="copy">Kopieren</button>
+      <button type="button" id="download">Herunterladen</button>
+      <button type="button" id="toInput" title="Ausgabe als neue Eingabe übernehmen (zum Verketten)">→ Eingabe</button>
+    </div>
+    <div class="msg" id="msg" hidden></div>
+    <textarea id="output" readonly spellcheck="false" aria-label="Ausgabe"></textarea>
+  </section>
+</main>
+
+<dialog id="aiDlg" aria-labelledby="aiDlgTitle">
+  <form method="dialog" id="aiForm">
+    <div class="dlghead"><h2 id="aiDlgTitle">KI-Einstellungen</h2><button type="button" class="iconbtn" data-close aria-label="Schließen">✕</button></div>
+    <div class="dlgmain">
+      <div class="notice" id="aiDlgNotice"></div>
+
+      <fieldset>
+        <legend>Anbieter und Modell</legend>
+        <label class="lbl" for="sProvider">KI-Anbieter</label>
+        <select id="sProvider">
+          <option value="anthropic">Anthropic (Claude)</option>
+          <option value="openai">OpenAI (GPT)</option>
+          <option value="google">Google (Gemini)</option>
+          <option value="compat">OpenAI-kompatibel (Ollama, LM Studio, Mistral, OpenRouter …)</option>
+        </select>
+        <label class="lbl" for="sBaseURL" data-compat>Basis-URL</label>
+        <div data-compat>
+          <input type="url" id="sBaseURL" list="baseURLs" placeholder="http://localhost:11434/v1">
+          <datalist id="baseURLs">
+            <option value="http://localhost:11434/v1">Ollama (lokal)</option>
+            <option value="http://localhost:1234/v1">LM Studio (lokal)</option>
+            <option value="https://api.mistral.ai/v1">Mistral AI</option>
+            <option value="https://openrouter.ai/api/v1">OpenRouter</option>
+            <option value="https://api.groq.com/openai/v1">Groq</option>
+          </datalist>
+          <div class="hint" id="sURLHint"></div>
+        </div>
+        <label class="lbl" for="sKey">API-Token</label>
+        <div>
+          <div class="inline">
+            <input type="password" id="sKey" autocomplete="off" spellcheck="false">
+            <button type="button" id="sKeyShow" title="Token anzeigen/verbergen" aria-label="Token anzeigen">👁</button>
+          </div>
+          <div class="hint" id="sKeyHint"></div>
+        </div>
+        <label class="lbl" for="sModel">Modell</label>
+        <div>
+          <div class="inline">
+            <input type="text" id="sModel" list="modelList" spellcheck="false" autocomplete="off">
+            <datalist id="modelList"></datalist>
+            <button type="button" id="sLoadModels" title="Modellliste vom Anbieter laden – prüft dabei auch Token und Verbindung">Modelle laden</button>
+          </div>
+          <div class="testmsg" id="sTestMsg"></div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Globale Prompts</legend>
+        <div class="full hint">Diese Anweisungen gehen bei jeder Anfrage als System-Prompt mit, abhängig von der gewählten Filtersyntax. Das Antwortformat ergänzt die App automatisch.</div>
+        <label class="lbl" for="sPromptJQ">jq</label>
+        <div><textarea id="sPromptJQ" spellcheck="false"></textarea><button type="button" class="linkbtn" data-reset="sPromptJQ">Standard wiederherstellen</button></div>
+        <label class="lbl" for="sPromptGJSON">GJSON</label>
+        <div><textarea id="sPromptGJSON" spellcheck="false"></textarea><button type="button" class="linkbtn" data-reset="sPromptGJSON">Standard wiederherstellen</button></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Datenübertragung und Verhalten</legend>
+        <label class="lbl" for="sContext">Mitgesendete Daten</label>
+        <select id="sContext">
+          <option value="none">Keine – nur der Prompt</option>
+          <option value="schema">Nur Struktur – Schlüssel und Typen, keine Werte (empfohlen)</option>
+          <option value="sample">Auszug – echte Werte, gekürzt</option>
+        </select>
+        <label class="lbl" for="sMaxChars">Max. Zeichen Daten</label>
+        <div class="inline"><input type="number" id="sMaxChars" min="500" max="100000" step="500"><span class="hint">begrenzt Struktur bzw. Auszug</span></div>
+        <label class="lbl" for="sCount">Anzahl Vorschläge</label>
+        <input type="number" id="sCount" min="1" max="5">
+        <span></span>
+        <label class="chk"><input type="checkbox" id="sRepair"> Scheitern alle Vorschläge bei der lokalen Prüfung, einmal nachbessern lassen (zweite Anfrage)</label>
+        <span></span>
+        <label class="chk"><input type="checkbox" id="sStoreKeys"> API-Tokens in diesem Browser speichern (sonst nur bis zum Neuladen)</label>
+      </fieldset>
+    </div>
+    <div class="dlgfoot">
+      <span class="hint">Einstellungen und Tokens bleiben in diesem Browser; der Server speichert nichts.</span>
+      <span class="spacer" style="flex:1"></span>
+      <button type="button" data-close>Abbrechen</button>
+      <button type="submit" class="primary" id="sSave">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="aiConsentDlg" aria-labelledby="aiConsentTitle">
+  <div class="dlgbody">
+    <div class="dlghead"><h2 id="aiConsentTitle">Daten an KI-Anbieter senden?</h2></div>
+    <div class="dlgmain">
+      <div class="notice" id="aiConsentText"></div>
+      <div class="hint">Diese Bestätigung erscheint einmal je Anbieter. Der Hinweis bleibt in der KI-Leiste sichtbar; Umfang der Daten in den KI-Einstellungen.</div>
+    </div>
+    <div class="dlgfoot">
+      <button type="button" id="aiConsentSettings" class="linkbtn">Einstellungen öffnen</button>
+      <span style="flex:1"></span>
+      <button type="button" id="aiConsentNo">Abbrechen</button>
+      <button type="button" id="aiConsentYes" class="primary">Verstanden, senden</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="aiSentDlg" aria-labelledby="aiSentTitle">
+  <div class="dlgbody">
+    <div class="dlghead"><h2 id="aiSentTitle">Was an den KI-Anbieter gesendet wird</h2><button type="button" class="iconbtn" data-close aria-label="Schließen">✕</button></div>
+    <div class="dlgmain">
+      <div id="aiSentSummary" class="notice"></div>
+      <div><b>System-Prompt</b><pre class="sentpre" id="aiSentSystem"></pre></div>
+      <div><b>Nachricht</b><pre class="sentpre" id="aiSentUser"></pre></div>
+      <div class="hint">Zusätzlich gehen API-Token und Modellname an den Anbieter. Mit „nachbessern“ folgt bei Fehlschlag eine zweite Nachricht mit den Fehlermeldungen der lokalen Prüfung.</div>
+    </div>
+  </div>
+</dialog>
+
+<div class="drop" id="drop" hidden><div>Datei(en) hier ablegen</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const el = {
+  filter: $("filter"), format: $("format"), run: $("run"), live: $("live"), slurp: $("slurp"),
+  delim: $("delim"), header: $("header"), flatten: $("flatten"), xmlRoot: $("xmlRoot"), xmlItem: $("xmlItem"),
+  sqlTable: $("sqlTable"), sqlDialect: $("sqlDialect"), examples: $("examples"),
+  input: $("input"), output: $("output"), inMeta: $("inMeta"), outMeta: $("outMeta"), msg: $("msg"),
+  file: $("file"), empty: $("empty"), drop: $("drop"), toast: $("toast"), busy: $("busy"), dragOut: $("dragOut"),
+};
+
+const EXAMPLES = {
+  jq: [
+    [".", "alles"],
+    [".[] | {name, email}", "Felder je Eintrag"],
+    ["map(select(.aktiv))", "filtern"],
+    ["map(select(.alter > 30)) | length", "zählen"],
+    ["map({name, ort: .adresse.ort, tags: (.tags | join(\", \"))})", "umformen"],
+    ["group_by(.adresse.ort) | map({ort: .[0].adresse.ort, anzahl: length})", "gruppieren"],
+    ["[.[].tags[]] | unique", "eindeutige Werte"],
+  ],
+  gjson: [
+    ["", "alles"],
+    ["#.name", "Feld aller Einträge"],
+    ["#(aktiv==true)#", "filtern"],
+    ["#(alter>30)#.name", "filtern + Feld"],
+    ["#", "Anzahl"],
+    ["{\"anzahl\":#,\"namen\":#.name}", "Multipath"],
+    ["#.tags|@flatten|@uniq", "eindeutige Werte (@uniq)"],
+    ["0.@keys", "Schlüssel"],
+    ["@reverse", "umkehren"],
+  ],
+};
+const DOCS = {jq: "https://jqlang.org/manual/", gjson: "https://github.com/tidwall/gjson/blob/master/SYNTAX.md"};
+
+const SAMPLE = JSON.stringify([
+  {name: "Anna Berger", email: "anna.berger@example.at", alter: 34, aktiv: true, adresse: {strasse: "Herrengasse 12", plz: "8010", ort: "Graz"}, tags: ["kunde", "premium"]},
+  {name: "Lukas Hofer", email: "lukas.hofer@example.at", alter: 28, aktiv: false, adresse: {strasse: "Mariahilfer Straße 101", plz: "1060", ort: "Wien"}, tags: ["interessent"]},
+  {name: "Sophie Wagner", email: "sophie.wagner@example.at", alter: 41, aktiv: true, adresse: {strasse: "Landstraße 5", plz: "4020", ort: "Linz"}, tags: ["kunde"]},
+  {name: "Markus Pichler", email: "markus.pichler@example.at", alter: 52, aktiv: true, adresse: {strasse: "Annenstraße 30", plz: "8020", ort: "Graz"}, tags: ["kunde", "partner"]},
+], null, 2);
+
+const state = {mode: "jq", filters: {jq: ".", gjson: ""}, fname: "", last: null};
+
+// ---------- Zustand speichern/laden ----------
+const STORE = "jsonwandler.v1";
+function save() {
+  try {
+    const s = {
+      mode: state.mode, filters: state.filters, format: el.format.value, live: el.live.checked, slurp: el.slurp.checked,
+      delim: el.delim.value, header: el.header.checked, flatten: el.flatten.checked,
+      xmlRoot: el.xmlRoot.value, xmlItem: el.xmlItem.value, sqlTable: el.sqlTable.value, sqlDialect: el.sqlDialect.value,
+      fname: state.fname,
+    };
+    if (el.input.value.length < 1_000_000) s.input = el.input.value;
+    localStorage.setItem(STORE, JSON.stringify(s));
+  } catch (_) {}
+}
+function load() {
+  let s;
+  try { s = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (_) {}
+  if (!s) return;
+  if (s.filters) Object.assign(state.filters, s.filters);
+  if (s.mode) state.mode = s.mode;
+  for (const k of ["format", "delim", "xmlRoot", "xmlItem", "sqlTable", "sqlDialect"]) if (s[k] != null) el[k].value = s[k];
+  for (const k of ["live", "slurp", "header", "flatten"]) if (s[k] != null) el[k].checked = s[k];
+  if (s.input) el.input.value = s.input;
+  state.fname = s.fname || "";
+}
+
+// ---------- Hilfsfunktionen ----------
+const nf = new Intl.NumberFormat("de-AT");
+function fmtBytes(n) {
+  if (n < 1024) return nf.format(n) + " B";
+  if (n < 1048576) return nf.format(+(n / 1024).toFixed(1)) + " KB";
+  return nf.format(+(n / 1048576).toFixed(1)) + " MB";
+}
+function byteLen(s) {
+  if (s.length > 5_000_000) return s.length; // grobe Schätzung bei sehr großen Eingaben
+  return new TextEncoder().encode(s).length;
+}
+let toastTimer;
+function toast(t) {
+  el.toast.textContent = t;
+  el.toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.toast.classList.remove("show"), 1800);
+}
+function showMsg(text, kind) {
+  el.msg.hidden = !text;
+  el.msg.textContent = text || "";
+  el.msg.className = "msg " + (kind || "");
+}
+function outName() {
+  const ext = state.last?.ext || ".json";
+  let base = "ergebnis";
+  if (/^[^ ]+\.[A-Za-z0-9]+$/.test(state.fname)) { // nur echte Dateinamen übernehmen
+    const dot = state.fname.lastIndexOf(".");
+    const srcExt = dot > 0 ? state.fname.slice(dot) : "";
+    base = dot > 0 ? state.fname.slice(0, dot) : state.fname;
+    if (srcExt.toLowerCase() === ext) base += "-gefiltert";
+  }
+  return base + ext;
+}
+
+// ---------- Oberfläche ----------
+function autoGrow() {
+  el.filter.style.height = "auto";
+  el.filter.style.height = Math.min(el.filter.scrollHeight + 2, 170) + "px";
+}
+function renderExamples() {
+  el.examples.textContent = "";
+  el.examples.append("Beispiele:");
+  for (const [f, title] of EXAMPLES[state.mode]) {
+    const c = document.createElement("code");
+    c.textContent = f === "" ? "(leer)" : f;
+    c.title = title + (f ? " – " + f : "");
+    c.onclick = () => { setFilter(f); run(); el.filter.focus(); };
+    el.examples.append(c);
+  }
+  const a = document.createElement("a");
+  a.href = DOCS[state.mode]; a.target = "_blank"; a.rel = "noopener";
+  a.textContent = "Syntax ↗";
+  el.examples.append(a);
+}
+function setFilter(f) {
+  el.filter.value = f;
+  state.filters[state.mode] = f;
+  autoGrow();
+}
+function setMode(m) {
+  state.mode = m;
+  for (const b of document.querySelectorAll("#mode button")) b.classList.toggle("on", b.dataset.mode === m);
+  el.filter.value = state.filters[m] ?? "";
+  el.filter.placeholder = m === "jq" ? ".   (jq-Programm, z. B. .[] | {name})" : "GJSON-Pfad, z. B. #.name   (leer = alles)";
+  autoGrow();
+  renderExamples();
+  updateVisibility();
+}
+function updateVisibility() {
+  const f = el.format.value;
+  for (const n of document.querySelectorAll("[data-fmt]")) n.hidden = !n.dataset.fmt.split(" ").includes(f);
+  for (const n of document.querySelectorAll(".optbar [data-mode]")) n.hidden = n.dataset.mode !== state.mode;
+}
+function updateInMeta() {
+  const v = el.input.value;
+  el.empty.hidden = v.length > 0;
+  if (!v) { el.inMeta.textContent = ""; return; }
+  const parts = [];
+  if (state.fname) parts.push(state.fname);
+  parts.push(fmtBytes(byteLen(v)));
+  el.inMeta.textContent = parts.join(" · ");
+  el.inMeta.title = el.inMeta.textContent;
+}
+function updateOutMeta() {
+  const d = state.last;
+  const hasOut = !!(d && d.output);
+  el.dragOut.textContent = "⇲ " + outName();
+  el.dragOut.setAttribute("aria-disabled", String(!hasOut));
+  el.dragOut.draggable = hasOut;
+  if (!d) { el.outMeta.textContent = ""; return; }
+  const n = d.count;
+  el.outMeta.textContent = `${nf.format(n)} ${n === 1 ? "Ergebnis" : "Ergebnisse"} · ${fmtBytes(byteLen(d.output))} · ${nf.format(d.ms)} ms`;
+}
+
+// ---------- Umwandeln ----------
+let ctrl = null, timer = null;
+function options() {
+  return {
+    header: el.header.checked, flatten: el.flatten.checked, delimiter: el.delim.value,
+    xmlRoot: el.xmlRoot.value, xmlItem: el.xmlItem.value, sqlTable: el.sqlTable.value, sqlDialect: el.sqlDialect.value,
+  };
+}
+async function call(body) {
+  const r = await fetch("api/convert", {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body),
+    signal: (ctrl = new AbortController()).signal,
+  });
+  return r.json().catch(() => ({error: `HTTP ${r.status} ${r.statusText}`}));
+}
+async function run() {
+  clearTimeout(timer);
+  save();
+  if (ctrl) ctrl.abort();
+  if (!el.input.value.trim() && state.mode === "gjson") {
+    el.output.value = ""; state.last = null; showMsg(""); updateOutMeta(); return;
+  }
+  el.busy.classList.add("on");
+  try {
+    const d = await call({
+      mode: state.mode, filter: el.filter.value, format: el.format.value, slurp: el.slurp.checked,
+      input: el.input.value, options: options(),
+    });
+    if (d.error) {
+      showMsg(d.error, "err");
+      el.output.classList.add("stale");
+      return;
+    }
+    el.output.classList.remove("stale");
+    el.output.value = d.output;
+    state.last = d;
+    showMsg(d.warning || "", "warn");
+    updateOutMeta();
+  } catch (e) {
+    if (e.name !== "AbortError") showMsg("Server nicht erreichbar: " + e.message, "err");
+  } finally {
+    el.busy.classList.remove("on");
+  }
+}
+function schedule() {
+  save();
+  if (!el.live.checked) return;
+  clearTimeout(timer);
+  const delay = el.input.value.length > 2_000_000 ? 900 : 300;
+  timer = setTimeout(run, delay);
+}
+
+// ---------- Eingabe: Dateien, Drag & Drop, Zwischenablage ----------
+function setInput(text, name) {
+  el.input.value = text;
+  state.fname = name || "";
+  updateInMeta();
+  if (el.live.checked) run(); else save();
+}
+async function loadFiles(fileList) {
+  const files = [...fileList];
+  if (!files.length) return;
+  try {
+    const texts = await Promise.all(files.map(f => f.text()));
+    if (files.length === 1) { setInput(texts[0], files[0].name); toast(`${files[0].name} geladen`); return; }
+    const allJSON = texts.every(t => { try { JSON.parse(t); return true; } catch (_) { return false; } });
+    if (allJSON) {
+      setInput("[\n" + texts.map(t => t.trim()).join(",\n") + "\n]", `${files.length} Dateien`);
+      toast(`${files.length} Dateien als Array zusammengefasst`);
+    } else {
+      setInput(texts.map(t => t.trim()).join("\n"), `${files.length} Dateien`);
+      toast(`${files.length} Dateien als Wertestrom (JSON Lines) zusammengefügt`);
+    }
+  } catch (e) {
+    showMsg("Datei konnte nicht gelesen werden: " + e.message, "err");
+  }
+}
+
+let dragDepth = 0, draggingOut = false;
+const acceptsDrag = e => !draggingOut && [...e.dataTransfer.types].some(t => t === "Files" || t === "text/plain");
+window.addEventListener("dragenter", e => {
+  if (!acceptsDrag(e)) return;
+  e.preventDefault();
+  if (++dragDepth === 1) el.drop.hidden = false;
+});
+window.addEventListener("dragover", e => {
+  if (!acceptsDrag(e)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "copy";
+});
+window.addEventListener("dragleave", e => {
+  if (!acceptsDrag(e)) return;
+  if (--dragDepth <= 0) { dragDepth = 0; el.drop.hidden = true; }
+});
+window.addEventListener("drop", e => {
+  dragDepth = 0; el.drop.hidden = true;
+  if (draggingOut) return;
+  e.preventDefault();
+  if (e.dataTransfer.files.length) return loadFiles(e.dataTransfer.files);
+  const t = e.dataTransfer.getData("text/plain");
+  if (t) setInput(t, "abgelegter Text");
+});
+
+document.addEventListener("paste", e => {
+  const t = e.target;
+  const files = e.clipboardData?.files;
+  if (t === el.input || t === el.filter || t.tagName === "INPUT") {
+    if (t === el.input && files && files.length) { e.preventDefault(); loadFiles(files); }
+    return;
+  }
+  e.preventDefault();
+  if (files && files.length) return loadFiles(files);
+  const text = e.clipboardData?.getData("text/plain");
+  if (text) { setInput(text, "Zwischenablage"); toast("Aus Zwischenablage eingefügt"); }
+});
+
+$("paste").onclick = async () => {
+  try {
+    const t = await navigator.clipboard.readText();
+    if (!t) return toast("Zwischenablage ist leer");
+    setInput(t, "Zwischenablage");
+    toast("Aus Zwischenablage eingefügt");
+  } catch (_) {
+    el.input.focus(); el.input.select();
+    toast("Kein Zugriff auf die Zwischenablage – bitte Strg/⌘+V drücken");
+  }
+};
+$("open").onclick = () => el.file.click();
+el.file.onchange = () => { loadFiles(el.file.files); el.file.value = ""; };
+$("clear").onclick = () => { setInput("", ""); el.output.value = ""; state.last = null; showMsg(""); updateOutMeta(); el.input.focus(); };
+$("sample").onclick = () => { setInput(SAMPLE, "beispiel.json"); };
+$("pretty").onclick = async () => {
+  if (!el.input.value.trim()) return;
+  try {
+    const d = await call({mode: "gjson", filter: "", format: "json", input: el.input.value});
+    if (d.error) return showMsg(d.error, "err");
+    el.input.value = d.output.replace(/\n$/, "");
+    updateInMeta(); schedule();
+  } catch (e) { if (e.name !== "AbortError") showMsg(e.message, "err"); }
+};
+
+// ---------- Ausgabe: Kopieren, Herunterladen, Herausziehen ----------
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch (_) {
+    el.output.focus(); el.output.select();
+    return document.execCommand && document.execCommand("copy");
+  }
+}
+$("copy").onclick = async () => {
+  if (!el.output.value) return toast("Keine Ausgabe vorhanden");
+  toast(await copyText(el.output.value) ? "Ausgabe kopiert" : "Kopieren nicht möglich");
+};
+$("download").onclick = () => {
+  if (!el.output.value) return toast("Keine Ausgabe vorhanden");
+  const blob = new Blob([el.output.value], {type: (state.last?.mime || "text/plain") + ";charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = outName();
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$("toInput").onclick = () => {
+  if (!el.output.value) return toast("Keine Ausgabe vorhanden");
+  setInput(el.output.value, "vorherige Ausgabe");
+  toast("Ausgabe als Eingabe übernommen");
+};
+el.dragOut.addEventListener("dragstart", e => {
+  if (!el.output.value) { e.preventDefault(); return; }
+  draggingOut = true;
+  const mime = state.last?.mime || "text/plain";
+  const url = URL.createObjectURL(new Blob([el.output.value], {type: mime}));
+  e.dataTransfer.effectAllowed = "copy";
+  e.dataTransfer.setData("text/plain", el.output.value);           // in Editoren/Textfelder
+  e.dataTransfer.setData("DownloadURL", `${mime}:${outName()}:${url}`); // Chrome/Edge: als Datei auf den Desktop
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+});
+el.dragOut.addEventListener("dragend", () => { draggingOut = false; });
+
+// ---------- Ereignisse ----------
+for (const b of document.querySelectorAll("#mode button")) b.onclick = () => { setMode(b.dataset.mode); schedule(); };
+el.filter.addEventListener("input", () => { state.filters[state.mode] = el.filter.value; autoGrow(); schedule(); });
+el.input.addEventListener("input", () => {
+  if (!el.input.value) state.fname = "";
+  updateInMeta(); schedule();
+});
+el.format.addEventListener("change", () => { updateVisibility(); run(); });
+for (const k of ["slurp", "delim", "header", "flatten", "sqlDialect"]) el[k].addEventListener("change", schedule);
+for (const k of ["xmlRoot", "xmlItem", "sqlTable"]) el[k].addEventListener("input", schedule);
+el.live.addEventListener("change", () => { save(); if (el.live.checked) run(); });
+el.run.onclick = run;
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && e.target.id !== "aiPrompt" && !e.target.closest("dialog")) { e.preventDefault(); run(); }
+});
+
+load();
+setMode(state.mode);
+updateInMeta();
+updateOutMeta();
+if (el.input.value) run();
+</script>
+<script src="ai.js"></script>
+</body>
+</html>
